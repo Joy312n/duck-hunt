@@ -493,15 +493,18 @@ export default function PCGame({ onSwitchToMobile }) {
 
   const handleHudUpdate = useCallback((nextHud) => {
     setHud(nextHud);
-    if (nextHud.score > highScore) {
-      setHighScore(nextHud.score);
-      try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(nextHud.score));
-      } catch {
-        // Ignore storage error
+    setHighScore((prev) => {
+      if (nextHud.score > prev) {
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(nextHud.score));
+        } catch {
+          // Ignore storage error
+        }
+        return nextHud.score;
       }
-    }
-  }, [highScore]);
+      return prev;
+    });
+  }, []);
 
   const handleShotFeedback = useCallback((feedback) => {
     const socket = getSocket();
@@ -512,20 +515,23 @@ export default function PCGame({ onSwitchToMobile }) {
 
   const handleRoundComplete = useCallback((summary) => {
     setRoundSummary(summary);
-    if (summary.score > highScore) {
-      setHighScore(summary.score);
-      try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(summary.score));
-      } catch {
-        // Ignore
+    setHighScore((prev) => {
+      if (summary.score > prev) {
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(summary.score));
+        } catch {
+          // Ignore
+        }
+        return summary.score;
       }
-    }
+      return prev;
+    });
     if (summary.passed) {
       setScreen('roundClear');
     } else {
       setScreen('gameover');
     }
-  }, [highScore]);
+  }, []);
 
   const handleNextRound = () => {
     setRound((r) => r + 1);

@@ -89,12 +89,18 @@ export default function DuckHuntCanvas({
   const roundRef = useRef(round);
   const controllerConnectedRef = useRef(controllerConnected);
   const hideCrosshairRef = useRef(hideCrosshair);
+  const onHudUpdateRef = useRef(onHudUpdate);
+  const onRoundCompleteRef = useRef(onRoundComplete);
+  const onShotFeedbackRef = useRef(onShotFeedback);
 
   settingsRef.current = settings;
   modeRef.current = mode;
   roundRef.current = round;
   controllerConnectedRef.current = controllerConnected;
   hideCrosshairRef.current = hideCrosshair;
+  onHudUpdateRef.current = onHudUpdate;
+  onRoundCompleteRef.current = onRoundComplete;
+  onShotFeedbackRef.current = onShotFeedback;
 
   const gameStateRef = useRef({
     ducks: [],
@@ -163,7 +169,7 @@ export default function DuckHuntCanvas({
       g.dog.visible = false;
       soundEngine.playRoundStart();
 
-      onHudUpdate({
+      onHudUpdateRef.current?.({
         score: g.score,
         ammo: g.ammo,
         maxAmmo: g.maxAmmo,
@@ -184,7 +190,7 @@ export default function DuckHuntCanvas({
       g.missMarkers = [];
       g.particles = [];
     }
-  }, [mode, round, gameRunId, onHudUpdate]);
+  }, [mode, round, gameRunId]);
 
   // Keyboard & mouse fallback listeners on canvas
   useEffect(() => {
@@ -364,9 +370,9 @@ export default function DuckHuntCanvas({
         g.missMarkers.push({ x: sx, y: sy, life: 0.45 });
       }
 
-      onShotFeedback?.({ hit: hitAny, points: hitPoints, ammo: g.ammo });
+      onShotFeedbackRef.current?.({ hit: hitAny, points: hitPoints, ammo: g.ammo });
 
-      onHudUpdate({
+      onHudUpdateRef.current?.({
         score: g.score,
         ammo: g.ammo,
         maxAmmo: g.maxAmmo,
@@ -394,7 +400,7 @@ export default function DuckHuntCanvas({
           soundEngine.playGameOver();
         }
 
-        onHudUpdate({
+        onHudUpdateRef.current?.({
           score: g.score,
           ammo: g.ammo,
           maxAmmo: g.maxAmmo,
@@ -402,7 +408,7 @@ export default function DuckHuntCanvas({
           reloading: false,
         });
 
-        onRoundComplete({
+        onRoundCompleteRef.current?.({
           passed,
           hitCount,
           totalDucks: DUCKS_PER_ROUND,
@@ -430,7 +436,7 @@ export default function DuckHuntCanvas({
       soundEngine.playReload();
       soundEngine.playQuack();
 
-      onHudUpdate({
+      onHudUpdateRef.current?.({
         score: g.score,
         ammo: g.ammo,
         maxAmmo: g.maxAmmo,
@@ -590,7 +596,7 @@ export default function DuckHuntCanvas({
             }
 
             g.waveState = 'resolving';
-            onHudUpdate({
+            onHudUpdateRef.current?.({
               score: g.score,
               ammo: g.ammo,
               maxAmmo: g.maxAmmo,
@@ -736,7 +742,7 @@ export default function DuckHuntCanvas({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [crosshairRef, shootQueueRef, onHudUpdate, onRoundComplete, onShotFeedback]);
+  }, [crosshairRef, shootQueueRef]);
 
   return (
     <canvas
