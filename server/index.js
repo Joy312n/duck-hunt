@@ -11,20 +11,28 @@ const SessionManager = require('./sessionManager');
 
 const HTTP_PORT = Number(process.env.PORT) || 3000;
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
+const IS_CLOUD = Boolean(
+  process.env.RENDER ||
+    process.env.RENDER_EXTERNAL_URL ||
+    process.env.DISABLE_LOCAL_HTTPS === 'true'
+);
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const CLIENT_DIST_DIR = path.join(__dirname, '..', 'client', 'dist');
 
 const app = express();
-app.use(cors());
+app.set('trust proxy', 1);
+app.use(cors({ origin: CORS_ORIGIN }));
 app.use(express.json());
 
 const sessions = new SessionManager();
 
 // Expose LAN IP addresses & available ports so the PC screen can build accurate QR URLs
 app.get('/api/network-info', (_req, res) => {
-  const addresses = getLocalNetworkAddresses();
+  const addresses = IS_CLOUD ? [] : getLocalNetworkAddresses();
   const primaryIp = addresses[0]?.address || '127.0.0.1';
 
   res.json({
+    isCloud: IS_CLOUD,
     primaryIp,
     addresses,
     httpPort: HTTP_PORT,
@@ -50,17 +58,19 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
 const httpServer = http.createServer(app);
 
 let httpsServer = null;
-try {
-  const addresses = getLocalNetworkAddresses();
-  const creds = getOrCreateSelfSignedCert(addresses);
-  httpsServer = https.createServer(creds, app);
-} catch (err) {
-  console.warn('[HTTPS] Could not initialize self-signed HTTPS server:', err.message);
+if (!IS_CLOUD) {
+  try {
+    const addresses = getLocalNetworkAddresses();
+    const creds = getOrCreateSelfSignedCert(addresses);
+    httpsServer = https.createServer(creds, app);
+  } catch (err) {
+    console.warn('[HTTPS] Could not initialize self-signed HTTPS server:', err.message);
+  }
 }
 
 const io = new Server({
   cors: {
-    origin: '*',
+    origin: CORS_ORIGIN,
     methods: ['GET', 'POST'],
   },
   pingInterval: 5000,
@@ -229,9 +239,14 @@ io.on('connection', (socket) => {
 setInterval(() => sessions.pruneExpired(), 60 * 1000);
 
 httpServer.listen(HTTP_PORT, '0.0.0.0', () => {
-  const addrs = getLocalNetworkAddresses();
-  const primary = addrs[0]?.address || 'localhost';
-  console.log(`\n[Duck Hunt] HTTP  server listening on http://localhost:${HTTP_PORT} (LAN: http://${primary}:${HTTP_PORT})`);
+  if (IS_CLOUD) {
+    const externalUrl = process.env.RENDER_EXTERNAL_URL || `port ${HTTP_PORT}`;
+    console.log(`\n[Duck Hunt] Cloud server listening on 0.0.0.0:${HTTP_PORT} (${externalUrl})`);
+  } else {
+    const addrs = getLocalNetworkAddresses();
+    const primary = addrs[0]?.address || 'localhost';
+    console.log(`\n[Duck Hunt] HTTP  server listening on http://localhost:${HTTP_PORT} (LAN: http://${primary}:${HTTP_PORT})`);
+  }
 });
 
 if (httpsServer) {

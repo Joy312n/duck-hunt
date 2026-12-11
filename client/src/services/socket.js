@@ -8,7 +8,8 @@ let sharedSocket = null;
  */
 export function getSocket() {
   if (!sharedSocket) {
-    sharedSocket = io({
+    const serverUrl = import.meta.env.VITE_SERVER_URL || undefined;
+    sharedSocket = io(serverUrl, {
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,

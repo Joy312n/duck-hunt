@@ -58,6 +58,7 @@ export default function PCGame({ onSwitchToMobile }) {
   const [calibrationPing, setCalibrationPing] = useState(0);
 
   const [networkInfo, setNetworkInfo] = useState({
+    isCloud: false,
     primaryIp: window.location.hostname,
     addresses: [],
     httpPort: 3000,
@@ -67,6 +68,17 @@ export default function PCGame({ onSwitchToMobile }) {
   const [selectedIp, setSelectedIp] = useState('');
   const [useHttps, setUseHttps] = useState(true);
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const isLocalHostname = useMemo(() => {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+    if (host.startsWith('192.168.') || host.startsWith('10.')) return true;
+    const parts = host.split('.').map(Number);
+    if (parts.length === 4 && parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    return false;
+  }, []);
+
+  const isPublicHost = Boolean(networkInfo.isCloud) || !isLocalHostname;
 
   // 'start' | 'calibrating' | 'playing' | 'roundClear' | 'gameover'
   const [screen, setScreen] = useState('start');
@@ -119,6 +131,9 @@ export default function PCGame({ onSwitchToMobile }) {
 
   // Build controller pairing URL for QR code
   const controllerUrl = useMemo(() => {
+    if (isPublicHost) {
+      return `${window.location.origin}/controller?session=${encodeURIComponent(sessionId)}`;
+    }
     const hostIp = selectedIp || networkInfo.primaryIp || window.location.hostname;
     const protocol = useHttps ? 'https' : 'http';
     // In dev without a client build, HTTP uses Vite's port; otherwise use Express HTTP/HTTPS port
@@ -128,7 +143,7 @@ export default function PCGame({ onSwitchToMobile }) {
     }
     const portPart = port ? `:${port}` : '';
     return `${protocol}://${hostIp}${portPart}/controller?session=${encodeURIComponent(sessionId)}`;
-  }, [selectedIp, networkInfo, useHttps, sessionId]);
+  }, [isPublicHost, selectedIp, networkInfo, useHttps, sessionId]);
 
   const promoteCursorTopLayer = useCallback(() => {
     const el = globalCursorRef.current;
@@ -756,38 +771,40 @@ export default function PCGame({ onSwitchToMobile }) {
                     </button>
                   </div>
 
-                  <div className="network-controls">
-                    {networkInfo.addresses.length > 1 && (
-                      <label className="mini-select">
-                        <span>Wi-Fi IP</span>
-                        <select
-                          value={selectedIp}
-                          onChange={(e) => setSelectedIp(e.target.value)}
-                        >
-                          {networkInfo.addresses.map((addr) => (
-                            <option key={`${addr.name}-${addr.address}`} value={addr.address}>
-                              {addr.address} ({addr.name})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
+                  {!isPublicHost && (
+                    <div className="network-controls">
+                      {networkInfo.addresses.length > 1 && (
+                        <label className="mini-select">
+                          <span>Wi-Fi IP</span>
+                          <select
+                            value={selectedIp}
+                            onChange={(e) => setSelectedIp(e.target.value)}
+                          >
+                            {networkInfo.addresses.map((addr) => (
+                              <option key={`${addr.name}-${addr.address}`} value={addr.address}>
+                                {addr.address} ({addr.name})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
 
-                    <label className="https-toggle">
-                      <input
-                        type="checkbox"
-                        checked={useHttps}
-                        onChange={(e) => setUseHttps(e.target.checked)}
-                      />
-                      <span>HTTPS (Recommended for Phone Gyro)</span>
-                    </label>
-                    {useHttps && (
-                      <p className="cert-hint">
-                        First time on phone: tap <em>Advanced → Proceed</em> if warned about the
-                        local self-signed cert.
-                      </p>
-                    )}
-                  </div>
+                      <label className="https-toggle">
+                        <input
+                          type="checkbox"
+                          checked={useHttps}
+                          onChange={(e) => setUseHttps(e.target.checked)}
+                        />
+                        <span>HTTPS (Recommended for Phone Gyro)</span>
+                      </label>
+                      {useHttps && (
+                        <p className="cert-hint">
+                          First time on phone: tap <em>Advanced → Proceed</em> if warned about the
+                          local self-signed cert.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
